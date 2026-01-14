@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <title>ส่งคำถาม – Trade Master International Co., Ltd.</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <!-- MQTT.js -->
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top, #0ea5e9 0, #020617 52%);
+      color: #e5e7eb;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+    .card {
+      width: 100%;
+      max-width: 520px;
+      background: rgba(2, 6, 23, 0.96);
+      border-radius: 22px;
+      padding: 20px 18px 22px;
+      box-shadow:
+        0 18px 45px rgba(15, 23, 42, 0.85),
+        0 0 0 1px rgba(148, 163, 184, 0.18);
+      box-sizing: border-box;
+      backdrop-filter: blur(14px);
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .logo {
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      object-fit: contain;
+      background: radial-gradient(circle at 0 0, #22c55e, #020617);
+      border: 1px solid rgba(148, 163, 184, 0.5);
+      box-shadow: 0 10px 18px rgba(15,23,42,0.7);
+    }
+    .title-block {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .company-name {
+      font-size: 0.8rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #9ca3af;
+    }
+    .session-title {
+      font-size: 1.25rem;
+      font-weight: 650;
+      color: #f9fafb;
+    }
+    .session-sub {
+      font-size: 0.82rem;
+      color: #93c5fd;
+    }
+    .status {
+      font-size: 0.8rem;
+      margin-bottom: 8px;
+    }
+    .status span {
+      font-weight: 600;
+    }
+    .status-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      margin-right: 4px;
+      background: #ef4444;
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);
+    }
+    .status-dot.connected {
+      background: #22c55e;
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25);
+    }
+    label {
+      font-size: 0.84rem;
+      color: #e5e7eb;
+      display: block;
+      margin: 6px 0 4px;
+    }
+    input[type="text"], textarea {
+      width: 100%;
+      box-sizing: border-box;
+      border-radius: 14px;
+      border: 1px solid #1f2937;
+      background: radial-gradient(circle at top left, #020617, #020617);
+      color: #e5e7eb;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+    textarea {
+      min-height: 90px;
+      resize: vertical;
+    }
+    input:focus, textarea:focus {
+      border-color: #22c55e;
+      box-shadow:
+        0 0 0 1px rgba(34, 197, 94, 0.5),
+        0 10px 22px rgba(15,23,42,0.8);
+    }
+    .hint {
+      font-size: 0.75rem;
+      color: #9ca3af;
+      margin-top: 2px;
+    }
+    .btn-send {
+      margin-top: 14px;
+      width: 100%;
+      border: none;
+      border-radius: 999px;
+      padding: 11px 16px;
+      font-size: 1rem;
+      font-weight: 650;
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #022c22;
+      cursor: pointer;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, opacity 0.1s ease;
+      box-shadow:
+        0 14px 26px rgba(22, 163, 74, 0.65),
+        0 0 0 1px rgba(187, 247, 208, 0.4);
+    }
+    .btn-send:active {
+      transform: translateY(1px) scale(0.99);
+      box-shadow: 0 7px 14px rgba(22, 163, 74, 0.55);
+    }
+    .btn-send:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    /* ปุ่ม reaction 9 ปุ่ม */
+    .reaction-section-title {
+      margin-top: 14px;
+      font-size: 0.8rem;
+      color: #cbd5f5;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+    }
+    .reaction-grid {
+      margin-top: 8px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .btn-reaction {
+      border-radius: 999px;
+      border: none;
+      padding: 7px 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 10px 18px rgba(15, 23, 42, 0.55);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, opacity 0.1s ease;
+      color: #f9fafb;
+      white-space: nowrap;
+    }
+    .btn-reaction span.emoji {
+      font-size: 1.1rem;
+    }
+    .btn-reaction:active {
+      transform: translateY(1px) scale(0.97);
+      box-shadow: 0 6px 10px rgba(15, 23, 42, 0.7);
+    }
+    .btn-reaction:disabled {
+      opacity: 0.5;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    /* โทนสี TMIC แต่ละปุ่ม */
+    .btn-like     { background: linear-gradient(135deg, #22c55e, #0ea5e9); }
+    .btn-heart    { background: linear-gradient(135deg, #fb7185, #a855f7); }
+    .btn-raise    { background: linear-gradient(135deg, #facc15, #f97316); color:#1e293b; }
+    .btn-slow     { background: linear-gradient(135deg, #38bdf8, #6366f1); }
+    .btn-done     { background: linear-gradient(135deg, #4ade80, #22c55e); color:#022c22;}
+    .btn-notclear { background: linear-gradient(135deg, #f97316, #b91c1c); }
+    .btn-wow      { background: linear-gradient(135deg, #e879f9, #4f46e5); }
+    .btn-slide    { background: linear-gradient(135deg, #f97316, #facc15); color:#111827;}
+    .btn-assist   { background: linear-gradient(135deg, #22c55e, #0f766e); }
+
+    .last-msg {
+      margin-top: 14px;
+      padding-top: 10px;
+      border-top: 1px dashed #1f2937;
+      font-size: 0.8rem;
+      color: #9ca3af;
+    }
+    .last-msg-content {
+      margin-top: 4px;
+      font-size: 0.9rem;
+      color: #e5e7eb;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <!-- วางไฟล์โลโก้ชื่อ logo.png ไว้โฟลเดอร์เดียวกับไฟล์นี้ -->
+      <img src="logo.png" alt="TMIC Logo" class="logo" onerror="this.style.display='none';">
+      <div class="title-block">
+        <div class="company-name">Trade Master International Co., Ltd.</div>
+        <div class="session-title">ส่งคำถาม &amp; ส่งสัญญาณถึงวิทยากร</div>
+        <div class="session-sub">Quality Talk Live – ISO &amp; AI Insights</div>
+      </div>
+    </div>
+
+    <div class="status">
+      <span id="status-dot" class="status-dot"></span>
+      สถานะ: <span id="status-text">กำลังเชื่อมต่อ...</span><br />
+      <small>Topic: <code>TMIC-RYAN-BK</code></small>
+    </div>
+
+    <label for="name">ชื่อเล่น / แผนก (ไม่บังคับ)</label>
+    <input type="text" id="name" placeholder="เช่น ฝ่ายผลิต – ก้อง" />
+
+    <label for="question">คำถามของคุณ</label>
+    <textarea id="question" placeholder="พิมพ์คำถามสั้น กระชับ ชัดเจน"></textarea>
+    <div class="hint">ข้อความจะถูกส่งแบบ Real-time ไปยังจอด้านหน้าห้อง</div>
+
+    <button id="btn-send" class="btn-send" disabled>ส่งคำถาม</button>
+
+    <div class="reaction-section-title">Live Reactions / Workshop Signals</div>
+    <div class="reaction-grid">
+      <button id="btn-like"   class="btn-reaction btn-like" disabled>
+        <span class="emoji">👍</span><span>Like</span>
+      </button>
+      <button id="btn-heart"  class="btn-reaction btn-heart" disabled>
+        <span class="emoji">❤️</span><span>Heart</span>
+      </button>
+      <button id="btn-raise"  class="btn-reaction btn-raise" disabled>
+        <span class="emoji">✋</span><span>ยกมือ</span>
+      </button>
+
+      <button id="btn-slow"   class="btn-reaction btn-slow" disabled>
+        <span class="emoji">⏳</span><span>ขอเวลานิด</span>
+      </button>
+      <button id="btn-done"   class="btn-reaction btn-done" disabled>
+        <span class="emoji">✔️</span><span>ทำเสร็จ</span>
+      </button>
+      <button id="btn-notclear" class="btn-reaction btn-notclear" disabled>
+        <span class="emoji">❓</span><span>ยังงงอยู่</span>
+      </button>
+
+      <button id="btn-wow"    class="btn-reaction btn-wow" disabled>
+        <span class="emoji">🤩</span><span>ว้าวมาก</span>
+      </button>
+      <button id="btn-slide"  class="btn-reaction btn-slide" disabled>
+        <span class="emoji">📸</span><span>ขอสไลด์นี้</span>
+      </button>
+      <button id="btn-assist" class="btn-reaction btn-assist" disabled>
+        <span class="emoji">🔧</span><span>ช่วยดูหน่อย</span>
+      </button>
+    </div>
+
+    <div class="last-msg" id="last-msg-box" style="display:none;">
+      ส่งล่าสุด:
+      <div class="last-msg-content" id="last-msg"></div>
+    </div>
+  </div>
+
+  <script>
+	let brokerUrl;
+
+	if (location.protocol === "https:") {
+	  // รันบน tiiny.site หรือเว็บที่เป็น HTTPS → ต้องใช้ WSS
+	  brokerUrl = "wss://broker.hivemq.com:8884/mqtt";
+	} else {
+	  // รันแบบ file:// หรือ http://localhost บน PC → ใช้ WS ได้
+	  brokerUrl = "ws://broker.hivemq.com:8000/mqtt";
+	}
+
+    const topic = "TMIC-RYAN-BK";
+
+    const statusDot = document.getElementById("status-dot");
+    const statusText = document.getElementById("status-text");
+    const sendBtn = document.getElementById("btn-send");
+    const inputName = document.getElementById("name");
+    const inputQuestion = document.getElementById("question");
+    const lastMsgBox = document.getElementById("last-msg-box");
+    const lastMsg = document.getElementById("last-msg");
+
+    const btnLike     = document.getElementById("btn-like");
+    const btnHeart    = document.getElementById("btn-heart");
+    const btnRaise    = document.getElementById("btn-raise");
+    const btnSlow     = document.getElementById("btn-slow");
+    const btnDone     = document.getElementById("btn-done");
+    const btnNotClear = document.getElementById("btn-notclear");
+    const btnWow      = document.getElementById("btn-wow");
+    const btnSlide    = document.getElementById("btn-slide");
+    const btnAssist   = document.getElementById("btn-assist");
+
+    const clientId = "TMIC-SENDER-" + Math.random().toString(16).substr(2, 8);
+    const client = mqtt.connect(brokerUrl, {
+      clientId: clientId,
+      keepalive: 60,
+      clean: true
+    });
+
+    function setConnected(enabled, text) {
+      const buttons = [
+        sendBtn, btnLike, btnHeart, btnRaise, btnSlow,
+        btnDone, btnNotClear, btnWow, btnSlide, btnAssist
+      ];
+      if (enabled) {
+        statusDot.classList.add("connected");
+        statusText.textContent = text || "พร้อมส่งข้อความ";
+        buttons.forEach(b => b.disabled = false);
+      } else {
+        statusDot.classList.remove("connected");
+        statusText.textContent = text || "ตัดการเชื่อมต่อ";
+        buttons.forEach(b => b.disabled = true);
+      }
+    }
+
+    client.on("connect", () => {
+      setConnected(true, "พร้อมส่งคำถาม & สัญญาณจากห้อง");
+    });
+
+    client.on("reconnect", () => {
+      setConnected(false, "พยายามเชื่อมต่อใหม่...");
+    });
+
+    client.on("error", (err) => {
+      console.error("MQTT Error:", err);
+      setConnected(false, "เชื่อมต่อ broker ไม่ได้");
+    });
+
+    client.on("close", () => {
+      setConnected(false, "ตัดการเชื่อมต่อ broker");
+    });
+
+    function publishPayload(payloadObj, cb) {
+      if (!client.connected) return;
+      const payload = JSON.stringify(payloadObj);
+      client.publish(topic, payload, { qos: 0 }, cb || function(){});
+    }
+
+    function sendQuestion() {
+      const name = inputName.value.trim();
+      const q = inputQuestion.value.trim();
+      if (!q || !client.connected) return;
+
+      const payloadObj = {
+        type: "question",
+        name: name || "",
+        text: q
+      };
+
+      publishPayload(payloadObj, (err) => {
+        if (!err) {
+          const msgShow = (name ? `[${name}] ` : "") + q;
+          lastMsgBox.style.display = "block";
+          lastMsg.textContent = msgShow;
+          inputQuestion.value = "";
+        } else {
+          alert("ส่งคำถามไม่สำเร็จ กรุณาลองใหม่");
+        }
+      });
+    }
+
+    function sendReaction(kind) {
+      const name = inputName.value.trim();
+      const payloadObj = {
+        type: kind,
+        name: name || ""
+      };
+      publishPayload(payloadObj);
+    }
+
+    sendBtn.addEventListener("click", sendQuestion);
+    inputQuestion.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendQuestion();
+      }
+    });
+
+    btnLike.addEventListener("click",   () => sendReaction("like"));
+    btnHeart.addEventListener("click",  () => sendReaction("heart"));
+    btnRaise.addEventListener("click",  () => sendReaction("raisehand"));
+    btnSlow.addEventListener("click",   () => sendReaction("needmoretime"));
+    btnDone.addEventListener("click",   () => sendReaction("done"));
+    btnNotClear.addEventListener("click", () => sendReaction("notclear"));
+    btnWow.addEventListener("click",    () => sendReaction("wow"));
+    btnSlide.addEventListener("click",  () => sendReaction("slide"));
+    btnAssist.addEventListener("click", () => sendReaction("assist"));
+  </script>
+</body>
+</html>
